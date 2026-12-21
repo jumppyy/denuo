@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 use serde::Deserialize;
 use serde_json::json;
-use tao::dpi::LogicalSize;
+use tao::dpi::{LogicalSize, PhysicalSize};
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoop};
 use tao::platform::windows::{IconExtWindows, WindowBuilderExtWindows};
@@ -79,6 +79,7 @@ pub fn run() -> Result<()> {
         .with_title("Denuo")
         .with_window_classname("DenuoLibraryWindow")
         .with_window_icon(Icon::from_resource(1, None).ok())
+        .with_taskbar_icon(Icon::from_resource(1, Some(PhysicalSize::new(256, 256))).ok())
         .with_theme(Some(Theme::Dark))
         .with_background_color((15, 11, 10, 255))
         .with_inner_size(LogicalSize::new(1180.0, 760.0))

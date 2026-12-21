@@ -1,8 +1,14 @@
-# Denuo v0.1
+# Denuo
 
-A low-RAM game denuo for Windows. It keeps the last few minutes of your game on disk (not in RAM) and saves an MP4 when you press **F8**.
+A low-RAM game clipper for Windows. It keeps the last few minutes of your game on disk (not in RAM) and saves an MP4 when you press **F8**.
 
-This first version is a console window (no tray icon or library yet). It covers milestones M1 to M3 of the roadmap: capture, the disk buffer with the hotkey, and five audio tracks.
+## The window
+
+Start Denuo from the Start menu, or click its icon by the clock. You don't need a game running. The window shows all your clips by day: play them, search, filter by game, rename, delete (to the Recycle Bin) or show them in the folder.
+
+The window is separate from the recorder. Close it and recording carries on in the background; it uses no memory while closed. Right-click the icon by the clock for the menu, including Quit.
+
+The window uses Microsoft Edge WebView2, which is part of Windows 11 and most Windows 10 PCs.
 
 ## What it does
 
@@ -71,20 +77,24 @@ Please try these and send me the console output and what you saw.
 - [ ] **Audio sync.** Clap on mic during a loud in-game moment, save, and check the tracks line up (VLC: Audio > Audio Track to switch tracks).
 - [ ] **Medal baseline.** Same game, same settings: note Medal's RAM in Task Manager for comparison.
 
-## Known limits in v0.1
+## Known limits
 
-- Console window only. Tray icon, toast and clip library come in milestones 5 and 6.
+- No trimming in the window yet, and settings are edited in a text file.
 - Some games block window capture (black video). Set `capture = "monitor"`.
 - HDR games will look washed out.
 - Game-only and Discord tracks need Windows 10 build 20348 or newer (any Windows 11). On older Windows they're silent.
 - A new game clears the previous game's buffer.
-- Written and type-checked against the Windows APIs, but not yet run on a real Windows PC. Expect a fix or two after the first test.
+- The window is tested on Windows in every build. Recording a real game has not been tested yet, since the build machine has no graphics card.
 
 ## How the code is laid out
 
 | File | Job |
 |---|---|
 | `src/main.rs` | Startup, hotkey, checks for games every 2 seconds |
+| `src/library.rs` | The window: serves the page and carries out rename, delete and so on |
+| `ui/library.html` | What the window looks like |
+| `src/clips.rs` | Lists, renames and reads clips |
+| `src/tray.rs` | Icon by the clock and its menu |
 | `src/detect.rs` | Decides whether the window in front is a game |
 | `src/recorder.rs` | One recording: runs the video and audio threads |
 | `src/capture.rs` | Windows Graphics Capture (frames as GPU textures) |
