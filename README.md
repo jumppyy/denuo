@@ -68,9 +68,9 @@ To find a game's program name, open Task Manager, right-click the game, then **G
 
 ## Testing checklist (milestone gates)
 
-Please try these and send me the console output and what you saw.
+Please try these and send me the log (right-click the icon by the clock, Open log) and what you saw.
 
-- [ ] **It starts recording.** Start a game. The console shows "Game found", your GPU and encoder, and "Recording WxH at N fps".
+- [ ] **It starts recording.** Start a game. The log shows "Game found", your GPU and encoder, and "Recording WxH at N fps".
 - [ ] **F8 saves a clip** within about a second, and the MP4 plays in the Windows Media Player or Films & TV app.
 - [ ] **RAM.** Task Manager > Details: `denuo.exe` memory while recording. Target: under 60 MB.
 - [ ] **Game FPS cost.** Compare in-game FPS with Denuo running and closed, at 1440p 144fps (fps = 144, bitrate_mbps = 60). Target: under 5% lower.
