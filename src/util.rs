@@ -59,12 +59,16 @@ pub fn default_clips_dir() -> PathBuf {
         .join("Denuo")
 }
 
-/// %LOCALAPPDATA%\Denuo\buffer
-pub fn default_buffer_dir() -> PathBuf {
+/// %LOCALAPPDATA%\Denuo
+pub fn data_dir() -> PathBuf {
     known_folder(&FOLDERID_LocalAppData)
         .unwrap_or_else(|| PathBuf::from("."))
         .join("Denuo")
-        .join("buffer")
+}
+
+/// %LOCALAPPDATA%\Denuo\buffer
+pub fn default_buffer_dir() -> PathBuf {
+    data_dir().join("buffer")
 }
 
 /// "2026-12-21_20-31-05" in local time.
@@ -76,13 +80,17 @@ pub fn timestamp_for_filename() -> String {
     )
 }
 
-/// Keep only characters that are safe in a Windows file name.
+/// Program name -> file name: drops ".exe" and unsafe characters.
 pub fn safe_name(s: &str) -> String {
-    let cleaned: String = s
+    let stem = match s.len().checked_sub(4).and_then(|i| s.split_at_checked(i)) {
+        Some((stem, ext)) if ext.eq_ignore_ascii_case(".exe") => stem,
+        _ => s,
+    };
+    let cleaned: String = stem
         .chars()
         .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' || c == ' ' { c } else { '_' })
         .collect();
-    let trimmed = cleaned.trim().trim_end_matches(".exe").to_string();
+    let trimmed = cleaned.trim().to_string();
     if trimmed.is_empty() {
         "clip".into()
     } else {
@@ -94,10 +102,7 @@ static LOG_FILE: std::sync::Mutex<Option<std::fs::File>> = std::sync::Mutex::new
 
 /// %LOCALAPPDATA%\Denuo\denuo.log
 pub fn log_path() -> PathBuf {
-    known_folder(&FOLDERID_LocalAppData)
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("Denuo")
-        .join("denuo.log")
+    data_dir().join("denuo.log")
 }
 
 /// Start writing log lines to the log file (started fresh when over 1 MB).
@@ -137,4 +142,18 @@ macro_rules! log {
     ($($arg:tt)*) => {{
         $crate::util::log_line(&format!($($arg)*));
     }};
+}
+
+#[cfg(test)]
+mod tests {
+    use super::safe_name;
+
+    #[test]
+    fn names() {
+        assert_eq!(safe_name("cs2.exe"), "cs2");
+        assert_eq!(safe_name("GAME.EXE"), "GAME");
+        assert_eq!(safe_name("League of Legends.exe"), "League of Legends");
+        assert_eq!(safe_name("a.b:c"), "a_b_c");
+        assert_eq!(safe_name(".exe"), "clip");
+    }
 }

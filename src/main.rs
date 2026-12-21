@@ -1,7 +1,11 @@
-//! Denuo: a low-RAM game denuo for Windows.
+//! Denuo: a low-RAM game clipper for Windows.
 //!
 //! Runs in the background with an icon in the taskbar corner. Start a game,
 //! press the hotkey (F8) to save the last minute. See README.md.
+//!
+//! denuo.exe               start recording in the background and open the window
+//! denuo.exe --background  start recording only (used when Windows starts)
+//! denuo.exe --library     open the window only
 
 // Release builds have no console window; debug builds keep one for logs.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -11,6 +15,7 @@ mod audio;
 mod buffer;
 mod capture;
 mod clip;
+mod clips;
 mod com;
 mod config;
 mod convert;
@@ -18,6 +23,8 @@ mod d3d;
 mod detect;
 mod feedback;
 mod hotkey;
+#[cfg(windows)]
+mod library;
 mod recorder;
 mod timeline;
 mod tray;
@@ -38,7 +45,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotK
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, GetMessageW, MessageBoxW, PostQuitMessage, SetTimer, TranslateMessage, MB_ICONERROR,
-    MB_ICONINFORMATION, MB_OK, MSG, SW_SHOWNORMAL, WM_HOTKEY, WM_TIMER,
+    MB_OK, MSG, SW_SHOWNORMAL, WM_HOTKEY, WM_TIMER,
 };
 
 use crate::buffer::{BufferSettings, Msg};
@@ -49,20 +56,47 @@ const HOTKEY_SAVE: i32 = 1;
 
 fn main() {
     util::open_log();
+    let mode = std::env::args().nth(1).unwrap_or_default();
+    if mode == "--library" {
+        #[cfg(windows)]
+        if let Err(e) = library::run() {
+            log!("Library window failed: {e:#}");
+            message_box(&format!("Denuo couldn't open its window:\n\n{e:#}\n\nYour clips folder opens instead."));
+            if let Ok((cfg, _)) = Config::load_or_create() {
+                let _ = std::fs::create_dir_all(cfg.clips_dir());
+                open(&cfg.clips_dir(), None);
+            }
+        }
+        return;
+    }
+    if mode != "--background" {
+        // Started by hand: show the window. It works even if recording can't start.
+        open_library();
+    }
     if let Err(e) = run() {
         log!("Denuo stopped: {e:#}");
         message_box(
             &format!("Denuo stopped:\n\n{e:#}\n\nDetails are in {}", util::log_path().display()),
-            true,
         );
     }
 }
 
-fn message_box(text: &str, error: bool) {
+/// Start another denuo.exe in the given mode.
+fn spawn_self(mode: &str) -> Result<()> {
+    std::process::Command::new(std::env::current_exe()?).arg(mode).spawn()?;
+    Ok(())
+}
+
+fn open_library() {
+    if let Err(e) = spawn_self("--library") {
+        log!("Couldn't open the window: {e:#}");
+    }
+}
+
+fn message_box(text: &str) {
     let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
-    let icon = if error { MB_ICONERROR } else { MB_ICONINFORMATION };
     unsafe {
-        MessageBoxW(None, PCWSTR(wide.as_ptr()), w!("Denuo"), MB_OK | icon);
+        MessageBoxW(None, PCWSTR(wide.as_ptr()), w!("Denuo"), MB_OK | MB_ICONERROR);
     }
 }
 
@@ -70,8 +104,7 @@ fn run() -> Result<()> {
     // Only one Denuo at a time.
     let mutex = unsafe { CreateMutexW(None, true, w!("Local\\DenuoSingleInstance"))? };
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
-        message_box("Denuo is already running. Look for its icon in the corner of the taskbar.", false);
-        return Ok(());
+        return Ok(()); // already recording in the background
     }
 
     unsafe {
@@ -126,6 +159,7 @@ fn run() -> Result<()> {
             WM_HOTKEY if msg.wParam.0 == HOTKEY_SAVE as usize => save_clip(&tx),
             WM_TIMER if msg.hwnd.0.is_null() => check_games(&cfg, &mut session, &mut failed_window, &tx),
             tray::WM_TRAY_COMMAND => match msg.wParam.0 {
+                tray::CMD_LIBRARY => open_library(),
                 tray::CMD_SAVE => save_clip(&tx),
                 tray::CMD_OPEN_CLIPS => {
                     let _ = std::fs::create_dir_all(cfg.clips_dir());

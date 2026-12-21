@@ -10,7 +10,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -33,6 +33,19 @@ jobs:
 
       - name: Run tests
         run: cargo test --release --locked
+
+      - name: Try the window
+        shell: pwsh
+        run: |
+          pip install -q playwright pillow
+          python tests/window_test.py target/release/denuo.exe
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: window-screenshots
+          path: shots
+          if-no-files-found: ignore
 
       - name: Work out the version
         id: ver

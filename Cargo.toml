@@ -1,8 +1,8 @@
 [package]
 name = "denuo"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-description = "Denuo - low-RAM game denuo"
+description = "Denuo - low-RAM game clipper"
 license = "MIT"
 
 [dependencies]
@@ -10,6 +10,7 @@ anyhow = "1.0.105"
 bytes = "1"
 mp4 = "0.14.0"
 serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1"
 windows-core = "0.62"
 toml = "1.2.3"
 
@@ -51,6 +52,11 @@ features = [
   "Win32_UI_Shell",
   "Win32_UI_WindowsAndMessaging",
 ]
+
+# The library window.
+[target.'cfg(windows)'.dependencies]
+tao = "0.38"
+wry = "0.58"
 
 [profile.release]
 opt-level = 3

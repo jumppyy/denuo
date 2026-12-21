@@ -19,10 +19,13 @@ pub const CMD_OPEN_CLIPS: usize = 2;
 pub const CMD_SETTINGS: usize = 3;
 pub const CMD_LOG: usize = 4;
 pub const CMD_QUIT: usize = 5;
+pub const CMD_LIBRARY: usize = 6;
 
 pub const WM_TRAY_COMMAND: u32 = WM_APP + 2;
 const WM_TRAY_CALLBACK: u32 = WM_APP + 1;
 const ICON_ID: u32 = 1;
+const CLASS: PCWSTR = w!("DenuoTrayWindow");
+const WAITING: &str = "Denuo: waiting for a game";
 
 static TRAY_HWND: AtomicPtr<core::ffi::c_void> = AtomicPtr::new(std::ptr::null_mut());
 static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
@@ -35,7 +38,7 @@ impl Tray {
     pub fn create(hotkey: &str) -> Result<Tray> {
         unsafe {
             let hinstance = GetModuleHandleW(None)?;
-            let class = w!("DenuoTrayWindow");
+            let class = CLASS;
             let wc = WNDCLASSW {
                 lpfnWndProc: Some(wndproc),
                 hInstance: hinstance.into(),
@@ -62,6 +65,7 @@ impl Tray {
             TRAY_HWND.store(hwnd.0, Ordering::Release);
             MENU_HOTKEY.with(|h| *h.borrow_mut() = hotkey.to_string());
             add_icon(hwnd);
+            set_status(WAITING);
             Ok(Tray { hwnd })
         }
     }
@@ -90,6 +94,19 @@ pub fn set_status(text: &str) {
     copy_wide(&mut nid.szTip, text);
     unsafe {
         let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
+        // The library window (another process) reads the status from here.
+        let _ = SetWindowTextW(hwnd, &windows::core::HSTRING::from(text));
+    }
+}
+
+/// What the background recorder is doing, asked from any process.
+/// None when it isn't running.
+pub fn running_status() -> Option<String> {
+    unsafe {
+        let hwnd = FindWindowW(CLASS, None).ok()?;
+        let mut buf = [0u16; 256];
+        let n = GetWindowTextW(hwnd, &mut buf);
+        Some(crate::util::from_wide(&buf[..n.max(0) as usize]))
     }
 }
 
@@ -139,7 +156,7 @@ unsafe fn add_icon(hwnd: HWND) {
     nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     nid.uCallbackMessage = WM_TRAY_CALLBACK;
     nid.hIcon = load_icon();
-    copy_wide(&mut nid.szTip, "Denuo: waiting for a game");
+    copy_wide(&mut nid.szTip, WAITING);
     let _ = Shell_NotifyIconW(NIM_ADD, &nid);
 }
 
@@ -158,7 +175,9 @@ unsafe fn load_icon() -> HICON {
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if msg == WM_TRAY_CALLBACK {
         let event = (lparam.0 & 0xffff) as u32;
-        if event == WM_RBUTTONUP || event == WM_LBUTTONUP || event == WM_CONTEXTMENU {
+        if event == WM_LBUTTONUP {
+            let _ = PostMessageW(None, WM_TRAY_COMMAND, WPARAM(CMD_LIBRARY), LPARAM(0));
+        } else if event == WM_RBUTTONUP || event == WM_CONTEXTMENU {
             show_menu(hwnd);
         }
         return LRESULT(0);
@@ -176,7 +195,8 @@ unsafe fn show_menu(hwnd: HWND) {
     let Ok(menu) = CreatePopupMenu() else { return };
     let hotkey = MENU_HOTKEY.with(|h| h.borrow().clone());
     let save = format!("Save clip now ({hotkey})");
-    let items: [(usize, &str); 4] = [
+    let items: [(usize, &str); 5] = [
+        (CMD_LIBRARY, "Open Denuo"),
         (CMD_SAVE, &save),
         (CMD_OPEN_CLIPS, "Open clips folder"),
         (CMD_SETTINGS, "Settings (restart after editing)"),

@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Denuo</title>
+<style>
+:root{color-scheme:dark;--bg:#0f0b0a;--bar:#17110f;--card:#211915;--card2:#2d221c;--line:#33261f;--ink:#fbf3ea;--muted:#b6a596;--or:#ff4d2e;--or2:#ff7a5c;--sun:#ffc24b}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;user-select:none;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+.btn{min-height:36px;padding:0 14px;border-radius:8px;background:var(--card2);font-weight:600;white-space:nowrap}
+.btn:hover{background:#3b2d25}
+.btn.main{background:var(--or);color:#fff}.btn.main:hover{background:var(--or2)}
+header{display:flex;align-items:center;gap:12px;padding:12px 20px;background:var(--bar);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:9px;font-weight:700;font-size:19px}
+.logo svg{width:28px;height:28px}
+#status{display:flex;align-items:center;gap:8px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#status i{width:9px;height:9px;border-radius:50%;background:#7d6f64;flex:none}
+#status.ready i{background:var(--sun)}
+#status.rec{color:var(--ink)}#status.rec i{background:#ff3b30}
+#status button{color:var(--or2);font-weight:600;text-decoration:underline}
+#search{margin-left:auto;width:220px;height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg)}
+#search::placeholder{color:#94857a}
+main{flex:1;overflow-y:auto;padding:16px 20px 32px}
+#games{display:flex;flex-wrap:wrap;gap:8px}
+#games button{min-height:32px;padding:0 14px;border-radius:16px;background:var(--card);color:var(--muted);font-weight:600}
+#games button:hover{color:var(--ink)}
+#games button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+h2{font-size:16px;margin:22px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.clip{text-align:left;border-radius:12px;overflow:hidden;background:var(--card);display:block;width:100%}
+.clip:hover{background:var(--card2)}
+.pic{position:relative;aspect-ratio:16/9;background:#2a1d17 center/cover;display:grid;place-items:center}
+.pic svg{width:44px;height:44px;opacity:0;transition:opacity .15s}
+.clip:hover .pic svg,.clip:focus-visible .pic svg{opacity:1}
+.pic span{position:absolute;right:8px;bottom:8px;padding:1px 6px;border-radius:5px;background:rgba(0,0,0,.75);font-size:12px;font-weight:600}
+.pic span:empty{display:none}
+.info{padding:9px 12px 11px}
+.info b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.info small{color:var(--muted);font-size:13px}
+#empty{height:100%;display:grid;place-content:center;justify-items:center;text-align:center;gap:10px}
+#empty h1{font-size:26px;margin:0}
+#empty p{margin:0;color:var(--muted);max-width:32em;font-size:15px}
+kbd{font:inherit;font-weight:700;color:#fff;background:var(--or);border-radius:6px;padding:1px 8px}
+#player{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;z-index:5}
+#player .top,#player .foot{display:flex;align-items:center;gap:10px;padding:12px 20px;background:var(--bar)}
+#title{font-weight:700;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#meta{color:var(--muted);white-space:nowrap}
+#player .stage{flex:1;min-height:0;display:flex;background:#000}
+#player video{width:100%;height:100%;outline:none}
+.push{margin-left:auto}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:22px;width:min(420px,90vw)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h3{margin:0 0 8px;font-size:18px}
+dialog p{margin:0 0 16px;color:var(--muted);overflow-wrap:anywhere}
+dialog input{width:100%;height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);margin-bottom:8px;user-select:text}
+dialog .err{color:var(--or2);min-height:1.45em;margin-bottom:8px}
+dialog .acts{display:flex;justify-content:flex-end;gap:8px}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-weight:600;padding:10px 18px;border-radius:10px;z-index:9;max-width:80vw}
+@media(max-width:820px){#search{width:140px}#status span{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="16" fill="#ff4d2e"/><path d="M47 24A16 16 0 1 1 27 17.2" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M24.5 10.5l9.5 7-10.5 5.2z" fill="#fff"/><path d="M27 23v18l15-9z" fill="#fff"/></svg>denuo</div>
+  <div id="status" role="status"></div>
+  <input id="search" type="search" placeholder="Search clips" aria-label="Search clips" spellcheck="false">
+  <button class="btn" id="folder">Open folder</button>
+  <button class="btn" id="settings">Settings</button>
+</header>
+<main id="main">
+  <div id="games" role="group" aria-label="Filter by game"></div>
+  <div id="list"></div>
+  <div id="empty" hidden></div>
+</main>
+
+<section id="player" hidden aria-label="Clip player">
+  <div class="top">
+    <button class="btn" id="back">← All clips</button>
+    <span id="title"></span><span id="meta"></span>
+  </div>
+  <div class="stage"><video id="video" controls></video></div>
+  <div class="foot">
+    <button class="btn" id="newer">Newer clip</button>
+    <button class="btn" id="older">Older clip</button>
+    <button class="btn push" id="reveal">Show in folder</button>
+    <button class="btn" id="rename">Rename</button>
+    <button class="btn" id="delete">Delete</button>
+  </div>
+</section>
+
+<dialog id="renameBox"><form method="dialog">
+  <h3>Rename clip</h3>
+  <input id="newName" aria-label="New name" maxlength="150" spellcheck="false">
+  <div class="err" id="renameErr" role="alert"></div>
+  <div class="acts"><button class="btn" type="button" data-close>Cancel</button><button class="btn main" id="renameOk">Rename</button></div>
+</form></dialog>
+<dialog id="deleteBox"><form method="dialog">
+  <h3>Delete this clip?</h3>
+  <p id="deleteName"></p>
+  <div class="acts"><button class="btn" type="button" data-close>Cancel</button><button class="btn main" id="deleteOk">Move to Recycle Bin</button></div>
+</form></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const url = (kind, name) => `/${kind}/${encodeURIComponent(name)}`;
+  const get = async path => { const r = await fetch(path); if (!r.ok) throw Error(await r.text()); return r.json(); };
+  const post = async (path, body) => {
+    const r = await fetch(path, {method: 'POST', body: JSON.stringify(body || {})});
+    if (!r.ok) throw Error(await r.text() || 'Something went wrong.');
+    return r.json();
+  };
+
+  let clips = [], shown = [], game = '', current = null, info = {hotkey: 'F8', clip_seconds: 60}, lastJson = '';
+
+  // "cs2_2026-12-21_20-14-05.mp4" -> game "cs2" and a time. Renamed clips keep their own name.
+  const read = c => {
+    const stem = c.name.replace(/\.mp4$/i, '');
+    const m = stem.match(/^(.+?)(?:_exe)?_(\d{4})-(\d\d)-(\d\d)_(\d\d)-(\d\d)-(\d\d)$/);
+    return {...c, stem, game: m ? m[1] : '', title: m ? m[1] : stem,
+            date: m ? new Date(+m[2], m[3] - 1, +m[4], +m[5], +m[6], +m[7]) : new Date(c.modified)};
+  };
+  const two = n => String(n).padStart(2, '0');
+  const time = d => `${two(d.getHours())}:${two(d.getMinutes())}`;
+  const day = d => {
+    const start = x => new Date(x.getFullYear(), x.getMonth(), x.getDate());
+    const ago = Math.round((start(new Date()) - start(d)) / 864e5);
+    if (ago === 0) return 'Today';
+    if (ago === 1) return 'Yesterday';
+    return d.toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
+  };
+  const size = b => b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} KB` : b < 1e9 ? `${Math.round(b / 1e6)} MB` : `${(b / 1e9).toFixed(1)} GB`;
+  const length = s => `${Math.floor(Math.round(s) / 60)}:${two(Math.round(s) % 60)}`;
+  let toastTimer;
+  const toast = text => { $('toast').textContent = text; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 3500); };
+  const attempt = f => async () => { try { await f(); } catch (e) { toast(e.message); } };
+
+  // ---- Thumbnails: made one at a time, only for clips you scroll to, then cached on disk ----
+  const key = c => `${c.name}|${c.modified}`;
+  const lengths = JSON.parse(localStorage.getItem('lengths') || '{}');
+  const queue = [], thumbs = new Map();
+  let busy = false;
+  const grab = c => new Promise((done, fail) => {
+    const v = document.createElement('video');
+    const stop = (f, x) => { clearTimeout(timer); v.removeAttribute('src'); v.load(); f(x); };
+    const timer = setTimeout(() => stop(fail, Error('timeout')), 15000);
+    v.muted = true; v.preload = 'auto';
+    v.onerror = () => stop(fail, Error('unreadable'));
+    v.onloadedmetadata = () => {
+      lengths[key(c)] = v.duration; localStorage.setItem('lengths', JSON.stringify(lengths));
+      v.currentTime = v.duration * .75; // the good part is usually near the end
+    };
+    v.onseeked = () => {
+      const k = document.createElement('canvas'), s = Math.max(480 / v.videoWidth, 270 / v.videoHeight);
+      k.width = 480; k.height = 270;
+      const w = v.videoWidth * s, h = v.videoHeight * s;
+      k.getContext('2d').drawImage(v, (480 - w) / 2, (270 - h) / 2, w, h);
+      k.toBlob(b => stop(done, b), 'image/jpeg', .82);
+    };
+    v.src = url('clip', c.name);
+  });
+  const work = async () => {
+    if (busy) return;
+    busy = true;
+    while (queue.length) {
+      if (current) break; // don't compete with the clip being played
+      const {c, pic} = queue.shift();
+      if (!pic.isConnected) continue;
+      try {
+        let r = lengths[key(c)] ? await fetch(url('thumb', c.name)) : null, b;
+        if (r && r.ok) b = await r.blob();
+        else { b = await grab(c); fetch(url('thumb', c.name), {method: 'POST', body: b}).catch(() => {}); }
+        thumbs.set(key(c), URL.createObjectURL(b));
+        paint(c, pic);
+      } catch { pic.lastChild.textContent = ''; }
+    }
+    busy = false;
+  };
+  const paint = (c, pic) => {
+    pic.style.backgroundImage = `url(${thumbs.get(key(c))})`;
+    if (lengths[key(c)]) pic.lastChild.textContent = length(lengths[key(c)]);
+  };
+  const seen = new IntersectionObserver(es => {
+    for (const e of es) if (e.isIntersecting) { seen.unobserve(e.target); queue.push({c: e.target.clip, pic: e.target}); }
+    work();
+  }, {root: $('main'), rootMargin: '200px'});
+
+  // ---- List ----
+  const card = c => {
+    const b = el('button', 'clip'), pic = el('div', 'pic'), text = el('div', 'info');
+    b.title = c.name;
+    pic.innerHTML = '<svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="22" fill="#ff4d2e"/><path d="M17 13v18l15-9z" fill="#fff"/></svg><span></span>';
+    pic.clip = c;
+    text.append(el('b', '', c.title), el('small', '', `${time(c.date)} · ${size(c.size)}`));
+    b.append(pic, text);
+    b.onclick = () => play(c);
+    if (thumbs.has(key(c))) paint(c, pic); else seen.observe(pic);
+    return b;
+  };
+  const render = () => {
+    const names = [...new Set(clips.map(c => c.game).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    if (game && !names.includes(game)) game = '';
+    $('games').replaceChildren(...(names.length > 1 ? ['', ...names] : []).map(n => {
+      const b = el('button', '', n || 'All games');
+      b.setAttribute('aria-pressed', n === game);
+      b.onclick = () => { game = n; render(); };
+      return b;
+    }));
+    const q = $('search').value.trim().toLowerCase();
+    shown = clips.filter(c => (!game || c.game === game) && c.name.toLowerCase().includes(q));
+    const parts = [];
+    let last = '', grid;
+    for (const c of shown) {
+      const d = day(c.date);
+      if (d !== last) { last = d; grid = el('div', 'grid'); parts.push(el('h2', '', d), grid); }
+      grid.append(card(c));
+    }
+    $('list').replaceChildren(...parts);
+    $('empty').hidden = shown.length > 0;
+    if (!shown.length) {
+      const p = el('p');
+      if (clips.length) p.textContent = 'Try another search or game.';
+      else p.append('Start a game, then press ', el('kbd', '', info.hotkey), ` to save the last ${info.clip_seconds} seconds. Your clips show up here.`);
+      $('empty').replaceChildren(el('h1', '', clips.length ? 'No clips match' : 'No clips yet'), p);
+    }
+  };
+  const refresh = async () => {
+    const list = await get('/api/clips'), json = JSON.stringify(list);
+    if (json === lastJson) return;
+    lastJson = json;
+    clips = list.map(read).sort((a, b) => b.date - a.date);
+    render();
+  };
+  const refreshStatus = async () => {
+    info = await get('/api/status');
+    const s = $('status'), text = info.status ? info.status.replace(/^Denuo: /, '') : null;
+    if (s.dataset.text === String(text)) return;
+    s.dataset.text = String(text);
+    s.className = text === null ? '' : text.startsWith('recording') ? 'rec' : 'ready';
+    const label = text === null ? 'Not recording' : text.startsWith('recording') ? text[0].toUpperCase() + text.slice(1) : 'Ready, waiting for a game';
+    s.title = label;
+    s.replaceChildren(el('i'), el('span', '', label));
+    if (text === null) { const b = el('button', '', 'Start'); b.id = 'start'; b.onclick = attempt(() => post('/api/start')); s.append(b); }
+  };
+  const tick = () => { if (!document.hidden) { refreshStatus().catch(() => {}); refresh().catch(() => {}); } };
+
+  // ---- Player ----
+  const video = $('video');
+  const play = c => {
+    current = c;
+    $('title').textContent = c.title;
+    $('meta').textContent = `${day(c.date)} ${time(c.date)} · ${size(c.size)}`;
+    const i = shown.findIndex(x => x.name === c.name);
+    $('newer').disabled = i <= 0; $('older').disabled = i < 0 || i >= shown.length - 1;
+    for (const b of [$('newer'), $('older')]) b.style.opacity = b.disabled ? .4 : 1;
+    $('player').hidden = false;
+    video.src = url('clip', c.name);
+    video.play().catch(() => {});
+    video.focus();
+  };
+  const release = () => { video.pause(); video.removeAttribute('src'); video.load(); };
+  const close = () => { release(); current = null; $('player').hidden = true; work(); };
+  const step = n => { const i = shown.findIndex(x => x.name === current.name), c = shown[i + n]; if (i >= 0 && c) play(c); };
+  video.onerror = () => { if (current && video.getAttribute('src')) toast("This clip can't be played."); };
+  $('back').onclick = close;
+  $('newer').onclick = () => step(-1);
+  $('older').onclick = () => step(1);
+  $('reveal').onclick = attempt(() => post('/api/reveal', {name: current.name}));
+  addEventListener('keydown', e => { if (e.key === 'Escape' && current && !document.querySelector('dialog[open]') && !document.fullscreenElement) close(); });
+
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+  $('rename').onclick = () => { $('newName').value = current.stem; $('renameErr').textContent = ''; $('renameBox').showModal(); $('newName').select(); };
+  $('renameOk').onclick = async e => {
+    e.preventDefault();
+    const at = video.currentTime, old = current;
+    release();
+    try {
+      const {name} = await post('/api/rename', {name: old.name, to: $('newName').value});
+      $('renameBox').close();
+      await refresh();
+      play(clips.find(c => c.name === name) || old);
+      video.currentTime = at; video.pause();
+    } catch (err) { $('renameErr').textContent = err.message; video.src = url('clip', old.name); video.currentTime = at; }
+  };
+  $('delete').onclick = () => { $('deleteName').textContent = current.name; $('deleteBox').showModal(); };
+  $('deleteOk').onclick = async e => {
+    e.preventDefault();
+    const c = current;
+    $('deleteBox').close();
+    release();
+    try { await post('/api/delete', {name: c.name}); close(); toast('Moved to the Recycle Bin'); await refresh(); }
+    catch (err) { play(c); toast(err.message); }
+  };
+
+  $('folder').onclick = attempt(() => post('/api/open-folder'));
+  $('settings').onclick = attempt(async () => { await post('/api/settings'); toast('Save the file, then quit and start Denuo to use the new settings'); });
+  $('search').oninput = render;
+  addEventListener('contextmenu', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
+  addEventListener('focus', tick);
+  setInterval(tick, 3000);
+  refreshStatus().catch(() => {}).then(refresh).catch(e => toast(e.message));
+}
+</script>
+</body>
+</html>
