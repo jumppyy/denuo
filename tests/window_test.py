@@ -3,10 +3,10 @@ sees the clips, plays one, renames it, deletes it. Run by the GitHub build.
 
 Usage: python tests/window_test.py target/release/denuo.exe
 """
-import os, shutil, subprocess, sys, time
+import base64, io, os, shutil, subprocess, sys, time
 from pathlib import Path
 
-from PIL import ImageGrab
+from PIL import Image, ImageGrab
 from playwright.sync_api import sync_playwright
 
 exe = Path(sys.argv[1]).resolve()
@@ -21,7 +21,7 @@ def names():
 
 
 def start(*args):
-    env = dict(os.environ, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9222")
+    env = dict(os.environ, DENUO_TEST_PORT="9222")
     return subprocess.Popen([str(exe), *args], env=env)
 
 
@@ -105,4 +105,10 @@ try:
         print("OK")
 finally:
     subprocess.run(["taskkill", "/IM", "denuo.exe", "/F", "/T"], capture_output=True)
+    if "--print-shots" in sys.argv:  # small copies in the build log, for when the files can't be downloaded
+        for f in sorted(shots.glob("*.png")):
+            b = io.BytesIO(); im = Image.open(f).convert("RGB"); im.thumbnail((1000, 1000)); im.save(b, "JPEG", quality=70)
+            t = base64.b64encode(b.getvalue()).decode()
+            for i in range(0, len(t), 4000):
+                print(f"SHOT {f.stem} {t[i:i + 4000]}")
     print(log.read_text(encoding="utf-8", errors="replace") if log.exists() else "no log")

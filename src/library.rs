@@ -26,7 +26,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     FindWindowW, IsIconic, SetForegroundWindow, ShowWindow, SW_RESTORE,
 };
 use wry::http::{Method, Request, Response};
-use wry::{WebContext, WebViewBuilder};
+use wry::{WebContext, WebViewBuilder, WebViewBuilderExtWindows};
 
 use crate::config::Config;
 use crate::{clips, com, log, tray, util};
@@ -87,7 +87,12 @@ pub fn run() -> Result<()> {
         .context("couldn't open the window")?;
 
     let mut context = WebContext::new(Some(util::data_dir().join("webview")));
-    let webview = WebViewBuilder::new_with_web_context(&mut context)
+    let mut builder = WebViewBuilder::new_with_web_context(&mut context);
+    // Lets tests/window_test.py drive the window. Off unless this is set.
+    if let Some(port) = std::env::var("DENUO_TEST_PORT").ok().and_then(|p| p.parse::<u16>().ok()) {
+        builder = builder.with_additional_browser_args(format!("--remote-debugging-port={port}"));
+    }
+    let webview = builder
         .with_background_color((15, 11, 10, 255))
         .with_asynchronous_custom_protocol("denuo".into(), move |_, request, responder| {
             // Off the window's thread, so a slow disk can't freeze it.

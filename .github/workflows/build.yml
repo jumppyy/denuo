@@ -38,7 +38,7 @@ jobs:
         shell: pwsh
         run: |
           pip install -q playwright pillow
-          python tests/window_test.py target/release/denuo.exe
+          python tests/window_test.py target/release/denuo.exe --print-shots
 
       - uses: actions/upload-artifact@v4
         if: always()
